@@ -51,6 +51,66 @@ type WorldState = {
 
 type DownloadCount = number | null | "error";
 
+interface GitHubReleaseAsset {
+  name: string;
+  download_count: number;
+  browser_download_url: string;
+  size: number;
+}
+
+type GitHubAssetState = {
+  status: "loading" | "ready" | "error";
+  assets: GitHubReleaseAsset[];
+};
+
+const GITHUB_RELEASE_API =
+  "https://api.github.com/repos/zyphor-os/zyphor-os-desktop/releases/tags/v2026-12-21";
+const GITHUB_RELEASE_URL =
+  "https://github.com/zyphor-os/zyphor-os-desktop/releases/tag/v2026-12-21";
+
+function useGitHubReleaseAssets(): GitHubAssetState {
+  const [state, setState] = useState<GitHubAssetState>({
+    status: "loading",
+    assets: [],
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch(GITHUB_RELEASE_API)
+      .then((response) => {
+        if (!response.ok) throw new Error("GitHub release API request failed");
+        return response.json();
+      })
+      .then((release) => {
+        if (!Array.isArray(release.assets)) {
+          throw new Error("GitHub release assets were not returned");
+        }
+        if (!cancelled) {
+          setState({
+            status: "ready",
+            assets: release.assets.map((asset: GitHubReleaseAsset) => ({
+              name: asset.name,
+              download_count: Number(asset.download_count) || 0,
+              browser_download_url: asset.browser_download_url,
+              size: Number(asset.size) || 0,
+            })),
+          });
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to load GitHub release asset statistics:", error);
+        if (!cancelled) setState({ status: "error", assets: [] });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return state;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Constants                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -259,6 +319,7 @@ function DownloadPage() {
   const { state } = useZyphorDownloads();
   const downloadCounts = useSourceForgeDownloads();
   const worldStats = useSourceForgeCountries();
+  const githubReleaseAssets = useGitHubReleaseAssets();
   useScrollReveal();
 
   return (
@@ -312,6 +373,12 @@ function DownloadPage() {
             </a>
           </div>
         </div>
+
+        {/* ---------------------- GitHub release asset downloads ---------------------- */}
+        <GitHubReleaseDownloads
+          status={githubReleaseAssets.status}
+          assets={githubReleaseAssets.assets}
+        />
 
         {/* ---------------------------- Zyphor CLI setup ---------------------------- */}
         <ZyphorCliSection />
@@ -422,6 +489,97 @@ function SectionTitle({
       {description && (
         <p className="mt-3 max-w-2xl text-sm sm:text-base text-muted-foreground">{description}</p>
       )}
+    </div>
+  );
+}
+
+function GitHubReleaseDownloads({
+  status,
+  assets,
+}: {
+  status: GitHubAssetState["status"];
+  assets: GitHubReleaseAsset[];
+}) {
+  const total = assets.reduce((sum, asset) => sum + asset.download_count, 0);
+
+  return (
+    <div id="github-release-downloads" className="reveal">
+      <SectionTitle
+        icon={Download}
+        title="GitHub Release Asset Downloads"
+        description='Individual download counts for each file in Zyphor OS Desktop release v2026-12-21.'
+      />
+
+      <div className="card-elevated rounded-2xl p-5 sm:p-8">
+        {status === "loading" && (
+          <div className="flex items-center justify-center gap-3 py-6 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" />
+            <span className="text-sm">Loading GitHub release asset statistics…</span>
+          </div>
+        )}
+
+        {status === "error" && (
+          <StatusBanner
+            icon={AlertCircle}
+            variant="warn"
+            message="Could not load GitHub release asset download counts. GitHub may be temporarily unavailable or rate-limiting API requests."
+          />
+        )}
+
+        {status === "ready" && (
+          <>
+            <div className="mb-6 text-center">
+              <div className="text-3xl font-bold text-foreground">
+                {total.toLocaleString()}
+              </div>
+              <small className="text-muted-foreground">
+                Combined downloads across {assets.length} release assets
+              </small>
+            </div>
+
+            {assets.length === 0 ? (
+              <p className="text-center text-sm text-muted-foreground">
+                No downloadable assets were found for this release.
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {assets.map((asset) => (
+                  <li
+                    key={asset.name}
+                    className="flex flex-col gap-2 rounded-xl border border-border/60 bg-background/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <a
+                      href={asset.browser_download_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-w-0 break-all font-mono text-xs sm:text-sm underline underline-offset-4 hover:text-brand"
+                    >
+                      {asset.name}
+                    </a>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      {asset.download_count.toLocaleString()} downloads
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <p className="mt-5 text-xs text-muted-foreground">
+              Counts are reported by GitHub for each release asset; they represent asset downloads, not unique users or installations.
+            </p>
+          </>
+        )}
+
+        <a
+          href={GITHUB_RELEASE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-brand btn-brand-hover mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold shadow-sm transition-all sm:w-auto"
+        >
+          <Globe className="h-4 w-4" />
+          View GitHub Release
+        </a>
+      </div>
     </div>
   );
 }
