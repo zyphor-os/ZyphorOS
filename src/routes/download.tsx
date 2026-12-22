@@ -64,9 +64,9 @@ type GitHubAssetState = {
 };
 
 const GITHUB_RELEASE_API =
-  "https://api.github.com/repos/zyphor-os/zyphor-os-desktop/releases/tags/v2026-12-21";
+  "https://api.github.com/repos/zyphor-os/zyphor-os-desktop/releases/tags/v2026-12-22";
 const GITHUB_RELEASE_URL =
-  "https://github.com/zyphor-os/zyphor-os-desktop/releases/tag/v2026-12-21";
+  "https://github.com/zyphor-os/zyphor-os-desktop/releases/tag/v2026-12-22";
 
 function useGitHubReleaseAssets(): GitHubAssetState {
   const [state, setState] = useState<GitHubAssetState>({
@@ -507,7 +507,7 @@ function GitHubReleaseDownloads({
       <SectionTitle
         icon={Download}
         title="GitHub Release Asset Downloads"
-        description='Individual download counts for each file in Zyphor OS Desktop release v2026-12-21.'
+        description='Individual download counts for each file in Zyphor OS Desktop release v2026-12-22.'
       />
 
       <div className="card-elevated rounded-2xl p-5 sm:p-8">
