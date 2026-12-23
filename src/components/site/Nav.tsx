@@ -24,6 +24,11 @@ const links = [
     label: "News",
     external: true,
   },
+  {
+    to: "https://zyphor-os.github.io/packages.html",
+    label: "Packages",
+    external: true,
+  },
 ] as const;
 
 export function Nav() {
